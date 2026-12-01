@@ -1100,12 +1100,26 @@ a{{color:#2563eb;text-decoration:none}}a:hover{{text-decoration:underline}}
   }
   function checkboxFilter(className,values){
     var title=className==='test-filter-source'?'Filter sources':(className==='test-filter-status'?'Filter statuses':'Filter changes');
-    return '<details class="column-filter"><summary>'+title+'</summary>'
+    var saved=savedPrefs[className];
+    var useAll=!Array.isArray(saved)||(saved.length>0&&!values.some(function(value){
+      return saved.indexOf(value)!==-1;
+    }));
+    var selectedCount=values.filter(function(value){
+      return useAll||saved.indexOf(value)!==-1;
+    }).length;
+    var summary=title+(selectedCount===values.length?'':' ('+selectedCount+'/'+values.length+' selected)');
+    return '<details class="column-filter"><summary id="'+className+'-summary">'+summary+'</summary>'
       +'<div class="column-filter-options">'+values.map(function(value){
-        var saved=savedPrefs[className];
-        var checked=Array.isArray(saved)?saved.indexOf(value)!==-1:true;
+        var checked=useAll||saved.indexOf(value)!==-1;
         return '<label><input type="checkbox" class="'+className+'" value="'+esc(value)+'"'+(checked?' checked':'')+'>'+esc(className==='test-filter-change'?changeLabel(value):value)+'</label>';
       }).join('')+'</div></details>';
+  }
+  function updateFilterSummary(className){
+    var inputs=testsBox.querySelectorAll('.'+className),selectedCount=0;
+    for(var i=0;i<inputs.length;i++){if(inputs[i].checked){selectedCount++;}}
+    var title=className==='test-filter-source'?'Filter sources':(className==='test-filter-status'?'Filter statuses':'Filter changes');
+    var summary=document.getElementById(className+'-summary');
+    if(summary){summary.textContent=title+(selectedCount===inputs.length?'':' ('+selectedCount+'/'+inputs.length+' selected)');}
   }
   function durationAtPercentile(durations,percentile){
     return durations[Math.max(0,Math.ceil(durations.length*percentile)-1)];
@@ -1313,7 +1327,12 @@ a{{color:#2563eb;text-decoration:none}}a:hover{{text-decoration:underline}}
     testsBox.innerHTML=html;
     document.getElementById('test-page-size').value=String(testsPerPage);
     var filterInputs=testsBox.querySelectorAll('.test-filter-source, .test-filter-status, .test-filter-change');
-    for(var i=0;i<filterInputs.length;i++){filterInputs[i].addEventListener('change',applyTestFilters);}
+    for(var i=0;i<filterInputs.length;i++){
+      filterInputs[i].addEventListener('change',function(){
+        updateFilterSummary(this.className);
+        applyTestFilters();
+      });
+    }
     document.getElementById('test-name-filter').addEventListener('input',applyTestFilters);
     document.getElementById('test-time-filter').addEventListener('change',applyTestFilters);
     var sortButtons=testsBox.querySelectorAll('.all-tests th button');
